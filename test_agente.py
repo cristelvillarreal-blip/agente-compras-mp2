@@ -77,6 +77,15 @@ class TestMotor(unittest.TestCase):
                          {a for a, x in self.art.items() if "pedido_sugerido" in x})
         self.assertIn("MP-01", self.r["resumen"]["con_pedido_sugerido"])
 
+    def test_resumen_de_ahorros_dice_que_incluye(self):
+        """Encontrado en el caso 3: el agente atribuía al total el capital inmovilizado y las alzas."""
+        res = self.r["resumen"]
+        por_tipo = res["ahorro_potencial_anual_por_tipo"]["MXN"]
+        self.assertEqual(set(por_tipo), set(res["ahorro_potencial_anual_incluye"]))
+        self.assertAlmostEqual(sum(por_tipo.values()), res["ahorro_potencial_anual_por_moneda"]["MXN"], delta=0.05)
+        capital = sum(a["capital_inmovilizado"] for a in self.r["ahorros"] if a["tipo"] in ("EXCESO_INVENTARIO", "MINIMO_INFLADO"))
+        self.assertAlmostEqual(res["capital_liberable_una_vez_por_moneda"]["MXN"], capital, delta=0.05)
+
     def test_capacidad_deja_dato_explicito(self):
         c = self.art["MP-03"]
         self.assertEqual(c["pedido_sugerido"]["posicion_despues_del_pedido"], c["calculo"]["max"])

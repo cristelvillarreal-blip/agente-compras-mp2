@@ -470,10 +470,24 @@ def analizar(datos_dir, p=PARAMS):
         "ahorro_potencial_anual_por_moneda": {},
         "plantas_con_ventas_pt_al_alza": [k for k, v in senal_pt.items() if v and v["alza"]],
     }
+    # El total anual suma solo ahorros recurrentes (precio y lote). El capital liberable es de una sola vez y las
+    # alzas son un costo por evitar: se reportan aparte para que nadie los sume al ahorro anual.
+    resumen["ahorro_potencial_anual_incluye"] = ["PRECIO_ENTRE_PROVEEDORES", "TAMANO_DE_LOTE"]
+    resumen["ahorro_potencial_anual_por_tipo"] = {}
+    resumen["capital_liberable_una_vez_por_moneda"] = {}
+    resumen["alzas_por_negociar_impacto_anual_por_moneda"] = {}
     for a in ahorros:
+        m = a["moneda"]
         if "ahorro_potencial_anual" in a:
-            m = a["moneda"]
             resumen["ahorro_potencial_anual_por_moneda"][m] = _r(resumen["ahorro_potencial_anual_por_moneda"].get(m, 0) + a["ahorro_potencial_anual"])
+            t = resumen["ahorro_potencial_anual_por_tipo"].setdefault(m, {})
+            t[a["tipo"]] = _r(t.get(a["tipo"], 0) + a["ahorro_potencial_anual"])
+        if a["tipo"] in ("EXCESO_INVENTARIO", "MINIMO_INFLADO"):
+            c = resumen["capital_liberable_una_vez_por_moneda"]
+            c[m] = _r(c.get(m, 0) + a["capital_inmovilizado"])
+        if a["tipo"] == "ALZA_DE_PRECIO_A_NEGOCIAR":
+            c = resumen["alzas_por_negociar_impacto_anual_por_moneda"]
+            c[m] = _r(c.get(m, 0) + a["impacto_anual_si_se_mantiene"])
     if demo:
         avisos.insert(0, "DATOS SINTETICOS (ESCENARIO FICTICIO): cifras inventadas para un caso ilustrativo; no describen la "
                          "operación, las compras, los precios ni los proveedores reales de ninguna planta.")
@@ -488,6 +502,7 @@ def analizar(datos_dir, p=PARAMS):
             "Semanas completas lunes-domingo; la semana en curso se excluye.",
             "Stock de seguridad con demanda y lead time independientes y aproximadamente normales.",
             "Ahorros son estimaciones con su condición; ninguno es ahorro medido.",
+            "El ahorro potencial anual suma solo precio entre proveedores y tamaño de lote; el capital liberable es de una sola vez y las alzas son un costo por evitar.",
             "Pesos del puntaje de proveedor y umbrales son decisiones de diseño, documentadas en parametros.",
         ],
         "senal_ventas_pt": senal_pt, "resumen": resumen, "articulos": articulos,
@@ -521,7 +536,9 @@ def anonimizar(res):
             return [limpiar(v) for v in o]
         return o
     r = limpiar(r)
-    r["resumen"]["ahorro_potencial_anual_por_moneda"] = "[OCULTO]"
+    for k in ("ahorro_potencial_anual_por_moneda", "ahorro_potencial_anual_por_tipo",
+              "capital_liberable_una_vez_por_moneda", "alzas_por_negociar_impacto_anual_por_moneda"):
+        r["resumen"][k] = "[OCULTO]"
     r["anonimizado"] = True
     r["avisos"].append("Versión anonimizada: proveedores codificados; sin descripciones, precios ni montos (política de datos).")
     return r
