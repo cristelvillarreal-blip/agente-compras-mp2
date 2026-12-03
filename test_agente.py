@@ -71,6 +71,17 @@ class TestMotor(unittest.TestCase):
         self.assertIn("ALZA_DE_PRECIO", self.art["MP-06"]["alertas"])
         self.assertIn("MIN_ERP_POR_ENCIMA_DEL_RECOMENDADO", self.art["MP-08"]["alertas"])
 
+    def test_resumen_lista_todos_los_pedidos(self):
+        """Encontrado por el propio agente en Console: el resumen omitía los pedidos críticos."""
+        self.assertEqual(set(self.r["resumen"]["con_pedido_sugerido"]),
+                         {a for a, x in self.art.items() if "pedido_sugerido" in x})
+        self.assertIn("MP-01", self.r["resumen"]["con_pedido_sugerido"])
+
+    def test_capacidad_deja_dato_explicito(self):
+        c = self.art["MP-03"]
+        self.assertEqual(c["pedido_sugerido"]["posicion_despues_del_pedido"], c["calculo"]["max"])
+        self.assertAlmostEqual(c["lote_efectivo_por_capacidad"], c["calculo"]["max"] - c["calculo"]["punto_reorden_min"], delta=0.01)
+
     def test_control_sin_alertas(self):
         """El pigmento está estable y bien surtido: el agente no debe inventar problemas."""
         self.assertEqual(self.art["MP-07"]["alertas"], [])
@@ -153,6 +164,14 @@ class TestVerificador(unittest.TestCase):
             ej = re.sub(r"<caso>.*?</caso>", "", ej, flags=re.S)
             malas = [f for f in vi.verificar(ej, self.r) if f["respaldo"] != "OK"]
             self.assertEqual(malas, [], ej[:60])
+
+    def test_cifras_negativas(self):
+        """Encontrado por el propio agente en Console: -2.8 se marcaba sin respaldo."""
+        malas = {f["cifra"] for f in vi.verificar("La comparación anual dio -2.8% y z de -1.39.", self.r)
+                 if f["respaldo"] != "OK"}
+        self.assertEqual(malas, set())
+        malas = {f["cifra"] for f in vi.verificar("Bajó -24.8%.", self.r) if f["respaldo"] != "OK"}
+        self.assertIn("-24.8%", malas)  # el JSON trae +24.8, no -24.8
 
     def test_detecta_cifra_inventada_y_porcentaje_calculado(self):
         texto = "El mínimo recalculado es 610 t y quedó 31% abajo del ERP; la arena subió 24.8%."

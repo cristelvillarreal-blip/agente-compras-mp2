@@ -331,6 +331,7 @@ def analizar(datos_dir, p=PARAMS):
             if mx > cap:
                 mx = cap
                 item["alertas"].append("MAX_LIMITADO_POR_CAPACIDAD")
+                item["lote_efectivo_por_capacidad"] = _r(max(cap - rop, 0))  # lo que cabe entre el mínimo y el almacén
         pos = exist + trans
         diaria = d / 7
         cob = exist / diaria if diaria > 0 else None
@@ -367,6 +368,7 @@ def analizar(datos_dir, p=PARAMS):
         if any(a.startswith(("CRITICA", "PEDIR")) for a in item["alertas"]):
             sug = redondear_lote(mx - pos, moq, mult)
             item["pedido_sugerido"] = {"cantidad": _r(sug), "fecha_limite": str(corte.date()),
+                                       "posicion_despues_del_pedido": _r(pos + sug),
                                        "nota": "Sugerencia sujeta a aprobación humana; el agente no emite órdenes."}
         else:
             dias = (pos - rop) / diaria if diaria > 0 else None
@@ -458,7 +460,8 @@ def analizar(datos_dir, p=PARAMS):
         "calculados": sum(1 for x in articulos if x["estatus"] == "CALCULADO"),
         "datos_insuficientes": [x["articulo"] for x in articulos if x["estatus"] != "CALCULADO"],
         "criticos": [x["articulo"] for x in articulos if "CRITICA_RIESGO_DE_FALTANTE" in x["alertas"]],
-        "pedir": [x["articulo"] for x in articulos if "PEDIR" in x["alertas"]],
+        "con_pedido_sugerido": [x["articulo"] for x in articulos if "pedido_sugerido" in x],
+        "pedir_sin_riesgo_critico": [x["articulo"] for x in articulos if "PEDIR" in x["alertas"]],
         "demanda_al_alza": [x["articulo"] for x in articulos if any(a.startswith("DEMANDA_AL_ALZA") for a in x["alertas"])],
         "fuente_unica": [x["articulo"] for x in articulos if "FUENTE_UNICA_UTILIZABLE" in x["alertas"]],
         "exceso": [x["articulo"] for x in articulos if "EXCESO_DE_INVENTARIO" in x["alertas"]],

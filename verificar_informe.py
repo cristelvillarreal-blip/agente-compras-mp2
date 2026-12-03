@@ -18,7 +18,7 @@ MULT = {"mil": 1e3, "millones": 1e6, "millón": 1e6, "millon": 1e6, "m": 1e6}
 # códigos de material, fechas, hashes, citas [campo], numeración de listas y versiones: no son cifras a verificar
 IGNORAR = [r"\bMP-\d+\b", r"\b\d{4}-\d{2}-\d{2}\b", r"\[[^\]]*\]", r"^\s*\d+[.)]\s", r"\b[0-9a-f]{16}\b",
            r"\bsesi[oó]n \d+\b", r"\bv\d+(\.\d+)*\b", r"\bP\d{2}\b"]
-NUM = re.compile(r"(?<![\w.])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*(%|mil\b|millones\b|millón\b|millon\b)?", re.I)
+NUM = re.compile(r"(?<![\w.])([-−])?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*(%|mil\b|millones\b|millón\b|millon\b)?", re.I)
 
 
 def numeros_json(o, acc, clave=""):
@@ -44,8 +44,10 @@ def extraer(texto):
         limpio = re.sub(pat, " ", limpio, flags=re.M | re.I)
     out = []
     for m in NUM.finditer(limpio):
-        entero, dec, suf = m.group(1), m.group(2), (m.group(3) or "").lower()
+        signo, entero, dec, suf = m.group(1), m.group(2), m.group(3), (m.group(4) or "").lower()
         valor = float(entero.replace(",", "") + ("." + dec if dec else ""))
+        if signo:
+            valor = -valor  # -2.8 solo se respalda con un -2.8 del JSON
         d = len(dec) if dec else 0
         mult = MULT.get(suf, 1.0)
         out.append({"texto": m.group(0).strip(), "valor": valor * mult, "pct": suf == "%",
